@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cek Register Arsip Surat - Pemdes Sindangresmi</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f0f4f8; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; margin: 0; padding: 11px; }
+    .card { background: #ffffff; width: 100%; max-width: 310px; border-radius: 9px; overflow: hidden; box-shadow: 0 3px 11px rgba(0,0,0,0.12); border: 1px solid #d0d7de; display: none; }
+    .header { background: #1e88e5; color: white; text-align: center; padding: 12.5px 11px; }
+    .header h2 { margin: 0; font-size: 14.5px; line-height: 1.3; }
+    .badge { display: inline-block; background: #dafbe1; color: #1a7f37; font-weight: bold; font-size: 10px; padding: 3.5px 9px; border-radius: 14px; margin-top: 6px; }
+    .content { padding: 12.5px 14.5px; color: #1f2328; font-size: 11.7px; line-height: 1.5; font-weight: 600; word-wrap: break-word; }
+    .divider { border: 0; border-top: 1px solid #d0d7de; margin: 4px 0; }
+    .big-check-wrapper { text-align: center; padding-bottom: 12px; }
+    .big-check { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; background: #dafbe1; color: #1a7f37; font-size: 28px; font-weight: bold; border: 2px solid #1a7f37; }
+    .footer { background: #f6f8fa; border-top: 1px solid #e1e4e8; padding: 9px 12.5px; font-size: 10px; color: #57606a; line-height: 1.4; text-align: center; }
+    #loading { margin-top: 40px; font-size: 13px; color: #57606a; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<div id="loading">Memuat data register...</div>
+
+<div class="card" id="kartu">
+  <div class="header" id="headerBox">
+    <h2>CEK REGISTER ARSIP SURAT</h2>
+    <div class="badge" id="badgeBox">✓ TERCATAT DI BUKU REGISTER DESA</div>
+  </div>
+  <div class="content" id="isiKonten"></div>
+  <div class="big-check-wrapper">
+    <div class="big-check" id="ikonBawah">✓</div>
+  </div>
+  <div class="footer">
+    Data ini bersumber dari buku register Pemdes Sindangresmi. Cocokkan rincian & <b>Kode Unik</b> dengan surat fisik bertanda tangan/stempel resmi.
+  </div>
+</div>
+
+<script>
+  const CSV_URL = "https://google.com";
+
+  const params = new URLSearchParams(window.location.search);
+  const baris = parseInt(params.get("baris")) || 0;
+
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], cell = "", inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      let c = text[i], next = text[i + 1];
+      if (c === '"' && inQuotes && next === '"') { cell += '"'; i++; }
+      else if (c === '"') { inQuotes = !inQuotes; }
+      else if (c === ',' && !inQuotes) { row.push(cell); cell = ""; }
+      else if ((c === '\r' || c === '\n') && !inQuotes) {
+        if (c === '\r' && next === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = "";
+      } else { cell += c; }
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  async function muatData() {
+    const loading = document.getElementById("loading");
+    if (baris <= 0) {
+      loading.innerHTML = "<span style='color:#cf222e;'>Parameter baris tidak valid.</span>";
+      return;
+    }
+    try {
+      const res = await fetch(CSV_URL + "&t=" + Date.now());
+      const text = await res.text();
+      const data = parseCSV(text);
+      const rowData = data[baris - 1];
+
+      const statusY = rowData ? (rowData[24] || "") : "";
+      const teksAA = rowData ? (rowData[26] || "") : "";
+
+      if (teksAA && teksAA.includes("SURAT KELUAR")) {
+        const gabungan = (teksAA + " " + statusY).toUpperCase();
+        const isBatal = gabungan.includes("BATAL") || gabungan.includes("DICABUT") || gabungan.includes("TIDAK BERLAKU");
+
+        if (isBatal) {
+          document.getElementById("headerBox").style.background = "#cf222e";
+          const badge = document.getElementById("badgeBox");
+          badge.style.background = "#ffebe9";
+          badge.style.color = "#cf222e";
+          badge.innerText = "✕ REGISTER DIBATALKAN / TIDAK BERLAKU";
+
+          const ikon = document.getElementById("ikonBawah");
+          ikon.style.background = "#ffebe9";
+          ikon.style.color = "#cf222e";
+          ikon.style.borderColor = "#cf222e";
+          ikon.innerText = "✕";
+        }
+
+        let htmlKonten = teksAA.replace(/\n/g, "<br>");
+        htmlKonten = htmlKonten.replace(/(<br>\s*)?(No\.?\s*Reg\s*Pelayanan)/i, '<hr class="divider">$2');
+
+        document.getElementById("isiKonten").innerHTML = htmlKonten;
+        loading.style.display = "none";
+        document.getElementById("kartu").style.display = "block";
+      } else {
+        loading.innerHTML = `<span style='color:#cf222e;'>Data register pada sel AA${baris} tidak ditemukan</span>`;
+      }
+    } catch (err) {
+      loading.innerHTML = "<span style='color:#cf222e;'>Gagal memuat data. Periksa koneksi internet.</span>";
+    }
+  }
+
+  muatData();
+</script>
+</body>
+</html>

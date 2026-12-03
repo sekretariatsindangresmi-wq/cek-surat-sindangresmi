@@ -37,7 +37,7 @@
 </div>
 
 <script>
-  const CSV_URL = "https://google.com";
+  const GOOGLE_CSV = "https://google.com";
 
   const params = new URLSearchParams(window.location.search);
   const baris = parseInt(params.get("baris")) || 0;
@@ -59,6 +59,29 @@
     return rows;
   }
 
+  async function ambilCSV() {
+    const target = GOOGLE_CSV + "&t=" + Date.now();
+    // Jalur 1: Langsung, jika diblokir browser HP otomatis pakai Jalur 2 (Proxy CORS)
+    const jalur = [
+      target,
+      "https://allorigins.win" + encodeURIComponent(target),
+      "https://corsproxy.io?" + encodeURIComponent(target)
+    ];
+
+    for (let url of jalur) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          const txt = await res.text();
+          if (txt && txt.length > 10 && !txt.startsWith("<!DOCTYPE")) {
+            return txt;
+          }
+        }
+      } catch (e) {}
+    }
+    throw new Error("Semua jalur gagal");
+  }
+
   async function muatData() {
     const loading = document.getElementById("loading");
     if (baris <= 0) {
@@ -66,8 +89,7 @@
       return;
     }
     try {
-      const res = await fetch(CSV_URL + "&t=" + Date.now());
-      const text = await res.text();
+      const text = await ambilCSV();
       const data = parseCSV(text);
       const rowData = data[baris - 1];
 
@@ -102,7 +124,7 @@
         loading.innerHTML = `<span style='color:#cf222e;'>Data register pada sel AA${baris} tidak ditemukan</span>`;
       }
     } catch (err) {
-      loading.innerHTML = "<span style='color:#cf222e;'>Gagal memuat data. Periksa koneksi internet.</span>";
+      loading.innerHTML = "<span style='color:#cf222e;'>Gagal memuat data. Pastikan spreadsheet sudah dipublikasikan sebagai CSV.</span>";
     }
   }
 
